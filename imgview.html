@@ -1,0 +1,2520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>BIN Image Parser</title>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 18px;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #f3f4f6;
+    color: #222;
+}
+
+h2 {
+    margin: 0 0 15px;
+}
+
+.top-panel {
+    background: white;
+    padding: 15px;
+    border-radius: 7px;
+    box-shadow: 0 2px 7px rgba(0,0,0,.08);
+    margin-bottom: 18px;
+}
+
+input[type="file"] {
+    padding: 7px;
+}
+
+.selected-info {
+    margin-top: 8px;
+    font-size: 13px;
+    color: #555;
+}
+
+
+/* =========================================================
+   GRID
+========================================================= */
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(600px, 1fr)
+    );
+    gap: 18px;
+}
+
+
+/* =========================================================
+   FILE CARD
+========================================================= */
+
+.file-card {
+    background: white;
+    border-radius: 7px;
+    padding: 14px;
+    box-shadow: 0 2px 7px rgba(0,0,0,.10);
+}
+
+.file-name {
+    font-size: 15px;
+    font-weight: bold;
+    margin-bottom: 8px;
+    word-break: break-all;
+}
+
+
+/* =========================================================
+   STATUS
+========================================================= */
+
+.file-status {
+    background: #f8fafc;
+    border: 1px solid #d9dee5;
+    border-radius: 5px;
+    padding: 9px 11px;
+    font-size: 12px;
+    line-height: 1.7;
+    margin-bottom: 14px;
+}
+
+.good {
+    color: #15803d;
+    font-weight: bold;
+}
+
+.bad {
+    color: #dc2626;
+    font-weight: bold;
+}
+
+.warning {
+    color: #d97706;
+    font-weight: bold;
+}
+
+
+/* =========================================================
+   COLLAPSIBLE DEBUG
+========================================================= */
+
+details {
+    margin-top: 10px;
+    margin-bottom: 15px;
+}
+
+details > summary {
+    cursor: pointer;
+    background: #e5e7eb;
+    padding: 8px 10px;
+    border-radius: 4px;
+    font-weight: bold;
+    font-size: 13px;
+    user-select: none;
+}
+
+details > summary:hover {
+    background: #dfe2e6;
+}
+
+.debug-content {
+    padding-top: 8px;
+}
+
+
+/* =========================================================
+   TABLE
+========================================================= */
+
+.info-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.info-table th,
+.info-table td {
+    border: 1px solid #d1d5db;
+    padding: 5px 7px;
+    text-align: left;
+    vertical-align: top;
+}
+
+.info-table th {
+    background: #f3f4f6;
+}
+
+.hex {
+    font-family: Consolas, monospace;
+    color: #7c3aed;
+    white-space: nowrap;
+}
+
+.value {
+    font-family: Consolas, monospace;
+    color: #0369a1;
+}
+
+.offset {
+    font-family: Consolas, monospace;
+    color: #555;
+}
+
+
+/* =========================================================
+   IMAGE SECTION
+========================================================= */
+
+.image-block {
+    border-top: 1px solid #ddd;
+    padding-top: 13px;
+    margin-top: 12px;
+}
+
+.image-name {
+    font-size: 14px;
+    font-weight: bold;
+    margin-bottom: 6px;
+    word-break: break-all;
+}
+
+.image-meta {
+    font-size: 11px;
+    color: #666;
+    margin-bottom: 8px;
+}
+
+
+/* =========================================================
+   IMAGE CONTROLS
+========================================================= */
+
+.image-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}
+
+.image-controls button {
+    min-width: 34px;
+    height: 30px;
+
+    border: 1px solid #aaa;
+    border-radius: 4px;
+
+    background: white;
+
+    cursor: pointer;
+
+    font-size: 14px;
+}
+
+.image-controls button:hover {
+    background: #eee;
+}
+
+.image-controls .rotate-btn {
+    min-width: 38px;
+    font-size: 16px;
+}
+
+.zoom-label {
+    font-size: 12px;
+    margin-left: 4px;
+}
+
+
+/* =========================================================
+   IMAGE VIEWPORT
+========================================================= */
+
+.image-wrapper {
+    width: 100%;
+    height: 70vh;
+    min-height: 350px;
+
+    overflow: hidden;
+
+    position: relative;
+
+    border: 1px solid #bbb;
+    border-radius: 3px;
+
+    cursor: grab;
+
+    background-color: #fff;
+
+    background-image:
+        linear-gradient(45deg, #eee 25%, transparent 25%),
+        linear-gradient(-45deg, #eee 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #eee 75%),
+        linear-gradient(-45deg, transparent 75%, #eee 75%);
+
+    background-size: 20px 20px;
+
+    background-position:
+        0 0,
+        0 10px,
+        10px -10px,
+        -10px 0;
+
+    user-select: none;
+}
+
+.image-wrapper.dragging {
+    cursor: grabbing;
+}
+
+.image-canvas {
+    position: absolute;
+
+    left: 0;
+    top: 0;
+
+    user-select: none;
+}
+
+
+/* =========================================================
+   DOWNLOAD
+========================================================= */
+
+.download-btn {
+    margin-top: 8px;
+
+    padding: 6px 12px;
+
+    border: none;
+    border-radius: 4px;
+
+    background: #2563eb;
+    color: white;
+
+    cursor: pointer;
+}
+
+.download-btn:hover {
+    background: #1d4ed8;
+}
+
+.download-btn:disabled {
+    background: #aaa;
+    cursor: default;
+}
+
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media(max-width: 700px) {
+
+    body {
+        padding: 10px;
+    }
+
+    .grid {
+        grid-template-columns: 1fr;
+    }
+
+    .image-wrapper {
+        height: 60vh;
+    }
+
+}
+
+</style>
+</head>
+
+
+<body>
+
+<h2>BIN → JPEG Image Parser</h2>
+
+
+<div class="top-panel">
+
+    <input
+        type="file"
+        id="fileInput"
+        accept=".bin"
+        multiple
+    >
+
+    <div
+        id="selectedInfo"
+        class="selected-info"
+    ></div>
+
+</div>
+
+
+<div
+    id="grid"
+    class="grid"
+></div>
+
+
+<script>
+
+
+/* =========================================================
+   HELPERS
+========================================================= */
+
+function hexByte(v) {
+
+    return v
+        .toString(16)
+        .padStart(2, "0")
+        .toUpperCase();
+
+}
+
+
+function hexBytes(arr) {
+
+    return Array.from(arr)
+        .map(hexByte)
+        .join(" ");
+
+}
+
+
+function macString(arr) {
+
+    return Array.from(arr)
+        .map(hexByte)
+        .join(":");
+
+}
+
+
+function uintLE(arr) {
+
+    let value = 0;
+
+    for (
+        let i = 0;
+        i < arr.length;
+        i++
+    ) {
+
+        value +=
+            arr[i] *
+            Math.pow(256, i);
+
+    }
+
+    return value;
+
+}
+
+
+function findMarker(
+    bytes,
+    b1,
+    b2,
+    start = 0
+) {
+
+    for (
+        let i = start;
+        i < bytes.length - 1;
+        i++
+    ) {
+
+        if (
+            bytes[i] === b1 &&
+            bytes[i + 1] === b2
+        ) {
+
+            return i;
+
+        }
+
+    }
+
+    return -1;
+
+}
+
+
+function countMarker(
+    bytes,
+    b1,
+    b2
+) {
+
+    let count = 0;
+
+    for (
+        let i = 0;
+        i < bytes.length - 1;
+        i++
+    ) {
+
+        if (
+            bytes[i] === b1 &&
+            bytes[i + 1] === b2
+        ) {
+
+            count++;
+
+        }
+
+    }
+
+    return count;
+
+}
+
+
+function row(
+    name,
+    offset,
+    raw,
+    value,
+    description = ""
+) {
+
+    return `
+
+        <tr>
+
+            <td>${name}</td>
+
+            <td class="offset">
+                ${offset}
+            </td>
+
+            <td class="hex">
+                ${raw}
+            </td>
+
+            <td class="value">
+                ${value}
+            </td>
+
+            <td>
+                ${description}
+            </td>
+
+        </tr>
+
+    `;
+
+}
+
+
+/* =========================================================
+   FIND IMAGE HEADER
+========================================================= */
+
+function findImageHeaderRecord(bytes) {
+
+    if (bytes.length < 6) {
+        return -1;
+    }
+
+
+    /*
+       MAC is ALWAYS the first 6 bytes.
+    */
+
+    const fileMac =
+        bytes.slice(0, 6);
+
+
+    /*
+       Search for:
+
+       33
+       MAC
+
+       We do NOT blindly search for 33.
+    */
+
+    for (
+        let i = 6;
+        i < bytes.length - 7;
+        i++
+    ) {
+
+        if (
+            bytes[i] !== 0x33
+        ) {
+            continue;
+        }
+
+
+        let sameMac = true;
+
+
+        for (
+            let j = 0;
+            j < 6;
+            j++
+        ) {
+
+            if (
+                bytes[i + 1 + j] !==
+                fileMac[j]
+            ) {
+
+                sameMac = false;
+
+                break;
+
+            }
+
+        }
+
+
+        if (sameMac) {
+            return i;
+        }
+
+    }
+
+
+    return -1;
+
+}
+
+
+/* =========================================================
+   PARSE IMAGE HEADER
+========================================================= */
+
+function parseFile(bytes) {
+
+    const result = {};
+
+
+    result.fileMac =
+        bytes.slice(0, 6);
+
+
+    const o =
+        findImageHeaderRecord(bytes);
+
+
+    result.recordOffset =
+        o;
+
+
+    if (o === -1) {
+
+        result.found = false;
+
+        return result;
+
+    }
+
+
+    result.found = true;
+
+
+    result.dataType =
+        bytes[o];
+
+
+    result.headerMac =
+        bytes.slice(
+            o + 1,
+            o + 7
+        );
+
+
+    result.length =
+        bytes[o + 7];
+
+
+    result.imageHeader =
+        bytes[o + 8];
+
+
+    result.sequenceBytes =
+        bytes.slice(
+            o + 9,
+            o + 13
+        );
+
+
+    result.sequence =
+        uintLE(
+            result.sequenceBytes
+        );
+
+
+    result.timestampBytes =
+        bytes.slice(
+            o + 13,
+            o + 17
+        );
+
+
+    result.timestamp =
+        uintLE(
+            result.timestampBytes
+        );
+
+
+    result.image1SizeBytes =
+        bytes.slice(
+            o + 17,
+            o + 20
+        );
+
+
+    result.image1Size =
+        uintLE(
+            result.image1SizeBytes
+        );
+
+
+    result.image2SizeBytes =
+        bytes.slice(
+            o + 20,
+            o + 23
+        );
+
+
+    result.image2Size =
+        uintLE(
+            result.image2SizeBytes
+        );
+
+
+    result.status =
+        bytes[o + 23];
+
+
+    result.extraBytes =
+        bytes.slice(
+            o + 24,
+            o + 26
+        );
+
+
+    /*
+       JPEG starts immediately after:
+
+       33
+       MAC
+       14
+       00
+       sequence
+       timestamp
+       image1 size
+       image2 size
+       status
+       00 00
+
+       = 26 bytes after 33.
+    */
+
+    result.imageStart =
+        o + 26;
+
+
+    return result;
+
+}
+
+
+/* =========================================================
+   DEBUG INFORMATION
+========================================================= */
+
+function createDebugContent(
+    bytes,
+    p
+) {
+
+    const start =
+        p.imageStart;
+
+
+    const declaredEnd =
+        start +
+        p.image2Size;
+
+
+    const ffd9 =
+        findMarker(
+            bytes,
+            0xFF,
+            0xD9,
+            start + 2
+        );
+
+
+    const lastTwo =
+        declaredEnd <= bytes.length &&
+        declaredEnd >= 2
+
+            ? bytes.slice(
+                declaredEnd - 2,
+                declaredEnd
+            )
+
+            : new Uint8Array();
+
+
+    return `
+
+        <table class="info-table">
+
+        <thead>
+
+        <tr>
+            <th>Field</th>
+            <th>Offset</th>
+            <th>Hex</th>
+            <th>Value</th>
+            <th>Description</th>
+        </tr>
+
+        </thead>
+
+        <tbody>
+
+
+        ${row(
+            "Data Type",
+            p.recordOffset,
+            hexByte(p.dataType),
+            `0x${hexByte(p.dataType)} / ${p.dataType}`,
+            "Expected: 33"
+        )}
+
+
+        ${row(
+            "MAC",
+            `${p.recordOffset + 1}–${p.recordOffset + 6}`,
+            hexBytes(p.headerMac),
+            macString(p.headerMac),
+            "MAC stored in image header"
+        )}
+
+
+        ${row(
+            "Length",
+            p.recordOffset + 7,
+            hexByte(p.length),
+            `0x${hexByte(p.length)} / ${p.length}`,
+            "Header length"
+        )}
+
+
+        ${row(
+            "Image Header",
+            p.recordOffset + 8,
+            hexByte(p.imageHeader),
+            `0x${hexByte(p.imageHeader)} / ${p.imageHeader}`,
+            "IMAGE_HEADER"
+        )}
+
+
+        ${row(
+            "Sequence No.",
+            `${p.recordOffset + 9}–${p.recordOffset + 12}`,
+            hexBytes(p.sequenceBytes),
+            p.sequence,
+            "Little-endian"
+        )}
+
+
+        ${row(
+            "Capture Timestamp",
+            `${p.recordOffset + 13}–${p.recordOffset + 16}`,
+            hexBytes(p.timestampBytes),
+            p.timestamp,
+            "Little-endian"
+        )}
+
+
+        ${row(
+            "Image 1 Size",
+            `${p.recordOffset + 17}–${p.recordOffset + 19}`,
+            hexBytes(p.image1SizeBytes),
+            `${p.image1Size.toLocaleString()} bytes`,
+            p.image1Size === 0
+                ? "0 bytes — skipped"
+                : "3-byte little-endian"
+        )}
+
+
+        ${row(
+            "Image 2 Size",
+            `${p.recordOffset + 20}–${p.recordOffset + 22}`,
+            hexBytes(p.image2SizeBytes),
+            `${p.image2Size.toLocaleString()} bytes`,
+            "3-byte little-endian — extraction length"
+        )}
+
+
+        ${row(
+            "Image Status",
+            p.recordOffset + 23,
+            hexByte(p.status),
+            `0x${hexByte(p.status)} / ${p.status}`,
+            "Image status"
+        )}
+
+
+        ${row(
+            "Extra / Reserved",
+            `${p.recordOffset + 24}–${p.recordOffset + 25}`,
+            hexBytes(p.extraBytes),
+            hexBytes(p.extraBytes),
+            "2 bytes before JPEG"
+        )}
+
+
+        ${row(
+            "Image Start",
+            p.imageStart,
+            "FF D8",
+            "FF D8",
+            "Expected JPEG Start"
+        )}
+
+
+        ${row(
+            "Declared Image End",
+            `${p.imageStart + p.image2Size - 1}`,
+            lastTwo.length
+                ? hexBytes(lastTwo)
+                : "-",
+            `${p.imageStart + p.image2Size - 1}`,
+            "Last byte included by Image 2 Size"
+        )}
+
+
+        ${row(
+            "First FFD9",
+            ffd9 === -1
+                ? "-"
+                : ffd9,
+            "FF D9",
+            ffd9 === -1
+                ? "Not found"
+                : ffd9,
+            "Diagnostic only"
+        )}
+
+
+        </tbody>
+
+        </table>
+
+
+        <div
+            style="
+                margin-top:10px;
+                padding:10px;
+                background:#f8fafc;
+                border:1px solid #ddd;
+                border-radius:4px;
+                font-size:12px;
+            "
+        >
+
+            <b>Primary extraction:</b>
+            FFD8 → Image 2 Size
+
+            <br>
+
+            <b>Image 1:</b>
+            ${
+                p.image1Size === 0
+                    ? "Skipped — 0 bytes"
+                    : p.image1Size.toLocaleString() + " bytes"
+            }
+
+            <br>
+
+            <b>Image 2:</b>
+            ${p.image2Size.toLocaleString()} bytes
+
+            <br>
+
+            <b>Declared Range:</b>
+            ${p.imageStart}
+            →
+            ${p.imageStart + p.image2Size - 1}
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   EXACT BUFFER
+========================================================= */
+
+function makeExactBuffer(
+    bytes,
+    start,
+    end
+) {
+
+    const selected =
+        bytes.slice(
+            start,
+            end
+        );
+
+
+    const buffer =
+        new ArrayBuffer(
+            selected.length
+        );
+
+
+    new Uint8Array(buffer)
+        .set(selected);
+
+
+    return buffer;
+
+}
+
+
+/* =========================================================
+   EXTRACTION ATTEMPTS
+========================================================= */
+
+function getExtractionAttempts(
+    bytes,
+    p
+) {
+
+    const attempts = [];
+
+
+    /*
+       PRIMARY:
+
+       FFD8 + Image 2 Size
+    */
+
+    const declaredEnd =
+        p.imageStart +
+        p.image2Size;
+
+
+    if (
+        p.image2Size > 0 &&
+        declaredEnd <= bytes.length
+    ) {
+
+        attempts.push({
+
+            name:
+                "Primary — FFD8 + Image 2 Size",
+
+            start:
+                p.imageStart,
+
+            end:
+                declaredEnd
+
+        });
+
+    }
+
+
+    /*
+       FALLBACK:
+
+       FFD8 → EOF
+    */
+
+    if (
+        p.imageStart >= 0 &&
+        p.imageStart < bytes.length
+    ) {
+
+        attempts.push({
+
+            name:
+                "Fallback — FFD8 → EOF",
+
+            start:
+                p.imageStart,
+
+            end:
+                bytes.length
+
+        });
+
+    }
+
+
+    /*
+       Final fallback:
+
+       FFD8 → first FFD9
+
+       This is only attempted if
+       previous extraction fails.
+    */
+
+    const ffd9 =
+        findMarker(
+            bytes,
+            0xFF,
+            0xD9,
+            p.imageStart + 2
+        );
+
+
+    if (ffd9 !== -1) {
+
+        attempts.push({
+
+            name:
+                "Fallback — FFD8 → FFD9",
+
+            start:
+                p.imageStart,
+
+            end:
+                ffd9 + 2
+
+        });
+
+    }
+
+
+    return attempts;
+
+}
+
+
+/* =========================================================
+   CANVAS IMAGE VIEWER
+========================================================= */
+
+function createImageBlock(
+    bytes,
+    attempts,
+    fileName
+) {
+
+    const block =
+        document.createElement(
+            "div"
+        );
+
+
+    block.className =
+        "image-block";
+
+
+    /*
+       IMAGE NAME
+    */
+
+    const imageName =
+        document.createElement(
+            "div"
+        );
+
+
+    imageName.className =
+        "image-name";
+
+
+    imageName.textContent =
+        fileName.replace(
+            /\.bin$/i,
+            ""
+        ) +
+        "_Image_1.jpg";
+
+
+    block.appendChild(
+        imageName
+    );
+
+
+    /*
+       META
+    */
+
+    const meta =
+        document.createElement(
+            "div"
+        );
+
+
+    meta.className =
+        "image-meta";
+
+
+    meta.textContent =
+        "Loading image...";
+
+
+    block.appendChild(
+        meta
+    );
+
+
+    /*
+       CONTROLS
+    */
+
+    const controls =
+        document.createElement(
+            "div"
+        );
+
+
+    controls.className =
+        "image-controls";
+
+
+    const zoomOut =
+        document.createElement(
+            "button"
+        );
+
+
+    zoomOut.textContent =
+        "−";
+
+
+    const zoomIn =
+        document.createElement(
+            "button"
+        );
+
+
+    zoomIn.textContent =
+        "+";
+
+
+    const reset =
+        document.createElement(
+            "button"
+        );
+
+
+    reset.textContent =
+        "Reset";
+
+
+    const rotateLeft =
+        document.createElement(
+            "button"
+        );
+
+
+    rotateLeft.className =
+        "rotate-btn";
+
+
+    rotateLeft.textContent =
+        "↶";
+
+
+    rotateLeft.title =
+        "Rotate left 90°";
+
+
+    const rotateRight =
+        document.createElement(
+            "button"
+        );
+
+
+    rotateRight.className =
+        "rotate-btn";
+
+
+    rotateRight.textContent =
+        "↷";
+
+
+    rotateRight.title =
+        "Rotate right 90°";
+
+
+    const zoomLabel =
+        document.createElement(
+            "span"
+        );
+
+
+    zoomLabel.className =
+        "zoom-label";
+
+    controls.appendChild(
+        reset
+    );
+
+    controls.appendChild(
+        rotateLeft
+    );
+
+    controls.appendChild(
+        rotateRight
+    );
+
+    controls.appendChild(
+        zoomLabel
+    );
+
+
+    block.appendChild(
+        controls
+    );
+
+
+    /*
+       VIEWPORT
+    */
+
+    const wrapper =
+        document.createElement(
+            "div"
+        );
+
+
+    wrapper.className =
+        "image-wrapper";
+
+
+    const canvas =
+        document.createElement(
+            "canvas"
+        );
+
+
+    canvas.className =
+        "image-canvas";
+
+
+    wrapper.appendChild(
+        canvas
+    );
+
+
+    block.appendChild(
+        wrapper
+    );
+
+
+    /*
+       DOWNLOAD
+    */
+
+    const download =
+        document.createElement(
+            "button"
+        );
+
+
+    download.className =
+        "download-btn";
+
+
+    download.textContent =
+        "Download JPEG";
+
+
+    download.disabled =
+        true;
+
+
+    block.appendChild(
+        download
+    );
+
+
+    /*
+       =====================================================
+       VIEWER STATE
+       =====================================================
+    */
+
+    const ctx =
+        canvas.getContext(
+            "2d"
+        );
+
+
+    let sourceImage = null;
+
+    let sourceBlobUrl = null;
+
+    let downloadUrl = null;
+
+
+    let scale = 1;
+
+    let initialScale = 1;
+
+    let posX = 0;
+
+    let posY = 0;
+
+    let rotation = 0;
+
+
+    let dragging = false;
+
+    let dragStartX = 0;
+
+    let dragStartY = 0;
+
+    let dragStartPosX = 0;
+
+    let dragStartPosY = 0;
+
+
+    /*
+       =====================================================
+       GET FIT SCALE
+       =====================================================
+    */
+
+    function getFitScale() {
+
+        if (!sourceImage) {
+            return 1;
+        }
+
+
+        const rect =
+            wrapper.getBoundingClientRect();
+
+
+        /*
+           For 0° / 180°:
+
+           width  = image width
+           height = image height
+
+           For 90° / 270°:
+
+           width  = image height
+           height = image width
+        */
+
+        const quarterTurn =
+            Math.abs(rotation % 180) === 90;
+
+
+        const imageWidth =
+            quarterTurn
+                ? sourceImage.naturalHeight
+                : sourceImage.naturalWidth;
+
+
+        const imageHeight =
+            quarterTurn
+                ? sourceImage.naturalWidth
+                : sourceImage.naturalHeight;
+
+
+        return Math.min(
+            rect.width / imageWidth,
+            rect.height / imageHeight
+        );
+
+    }
+
+
+    /*
+       =====================================================
+       RESET IMAGE
+       =====================================================
+    */
+
+    function resetImage() {
+
+        if (!sourceImage) {
+            return;
+        }
+
+
+        /*
+           Reset rotation FIRST because
+           fit scale depends on orientation.
+        */
+
+        rotation = 0;
+
+
+        initialScale =
+            getFitScale();
+
+
+        scale =
+            initialScale;
+
+
+        const rect =
+            wrapper.getBoundingClientRect();
+
+
+        /*
+           Since canvas is drawn around its
+           center, position is simply viewport
+           center.
+        */
+
+        posX =
+            rect.width / 2;
+
+
+        posY =
+            rect.height / 2;
+
+
+        render();
+
+
+    }
+
+
+    /*
+       =====================================================
+       RENDER
+       =====================================================
+    */
+
+    function render() {
+
+        if (!sourceImage) {
+            return;
+        }
+
+
+        const rect =
+            wrapper.getBoundingClientRect();
+
+
+        /*
+           Canvas contains the original image.
+
+           CSS size is controlled through
+           transform below.
+        */
+
+        canvas.width =
+            sourceImage.naturalWidth;
+
+
+        canvas.height =
+            sourceImage.naturalHeight;
+
+
+        /*
+           Canvas itself is positioned at
+           the image center.
+        */
+
+        canvas.style.width =
+            sourceImage.naturalWidth + "px";
+
+
+        canvas.style.height =
+            sourceImage.naturalHeight + "px";
+
+
+        /*
+           IMPORTANT:
+
+           The canvas is transformed from
+           its center.
+
+           translate -> rotate -> scale
+        */
+
+        canvas.style.transform =
+            `
+            translate(
+                ${posX - sourceImage.naturalWidth / 2}px,
+                ${posY - sourceImage.naturalHeight / 2}px
+            )
+            rotate(${rotation}deg)
+            scale(${scale})
+            `;
+
+
+        /*
+           Draw source image.
+        */
+
+        ctx.clearRect(
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+
+        ctx.drawImage(
+            sourceImage,
+            0,
+            0
+        );
+
+
+        zoomLabel.textContent =
+            `${Math.round(
+                (scale / initialScale) * 100
+            )}%`;
+
+    }
+
+
+    /*
+       =====================================================
+       ZOOM AT MOUSE
+       =====================================================
+    */
+
+    function zoomAt(
+        mouseX,
+        mouseY,
+        newScale
+    ) {
+
+        if (!sourceImage) {
+            return;
+        }
+
+
+        /*
+           Minimum zoom is the original
+           fit-to-screen size.
+        */
+
+        const minimum =
+            initialScale;
+
+
+        newScale =
+            Math.max(
+                minimum,
+                Math.min(
+                    initialScale * 8,
+                    newScale
+                )
+            );
+
+
+        if (
+            Math.abs(
+                newScale - scale
+            ) < 0.0001
+        ) {
+
+            return;
+
+        }
+
+
+        /*
+           Convert mouse position into
+           image-centered coordinates.
+
+           We need to account for rotation.
+        */
+
+        const angle =
+            rotation *
+            Math.PI /
+            180;
+
+
+        const cos =
+            Math.cos(angle);
+
+
+        const sin =
+            Math.sin(angle);
+
+
+        const dx =
+            mouseX - posX;
+
+
+        const dy =
+            mouseY - posY;
+
+
+        /*
+           Undo rotation.
+        */
+
+        const localX =
+            (
+                dx * cos +
+                dy * sin
+            ) / scale;
+
+
+        const localY =
+            (
+                -dx * sin +
+                dy * cos
+            ) / scale;
+
+
+        /*
+           Calculate where center must move
+           after changing scale so the same
+           image point remains below cursor.
+        */
+
+        const newDx =
+            localX *
+            newScale;
+
+
+        const newDy =
+            localY *
+            newScale;
+
+
+        const rotatedX =
+            newDx * cos -
+            newDy * sin;
+
+
+        const rotatedY =
+            newDx * sin +
+            newDy * cos;
+
+
+        posX =
+            mouseX -
+            rotatedX;
+
+
+        posY =
+            mouseY -
+            rotatedY;
+
+
+        scale =
+            newScale;
+
+
+        render();
+
+    }
+
+
+    /*
+       =====================================================
+       MOUSE WHEEL
+       =====================================================
+    */
+
+    wrapper.addEventListener(
+        "wheel",
+        function(e) {
+
+            e.preventDefault();
+
+
+            const rect =
+                wrapper.getBoundingClientRect();
+
+
+            const mouseX =
+                e.clientX -
+                rect.left;
+
+
+            const mouseY =
+                e.clientY -
+                rect.top;
+
+
+            const factor =
+                e.deltaY < 0
+                    ? 1.15
+                    : 1 / 1.15;
+
+
+            zoomAt(
+                mouseX,
+                mouseY,
+                scale * factor
+            );
+
+        },
+        {
+            passive: false
+        }
+    );
+
+
+    /*
+       =====================================================
+       DRAG
+       =====================================================
+    */
+
+    wrapper.addEventListener(
+        "mousedown",
+        function(e) {
+
+            if (
+                e.button !== 0
+            ) {
+                return;
+            }
+
+
+            dragging =
+                true;
+
+
+            wrapper.classList.add(
+                "dragging"
+            );
+
+
+            dragStartX =
+                e.clientX;
+
+
+            dragStartY =
+                e.clientY;
+
+
+            dragStartPosX =
+                posX;
+
+
+            dragStartPosY =
+                posY;
+
+
+            e.preventDefault();
+
+        }
+    );
+
+
+    window.addEventListener(
+        "mousemove",
+        function(e) {
+
+            if (!dragging) {
+                return;
+            }
+
+
+            posX =
+                dragStartPosX +
+                (
+                    e.clientX -
+                    dragStartX
+                );
+
+
+            posY =
+                dragStartPosY +
+                (
+                    e.clientY -
+                    dragStartY
+                );
+
+
+            render();
+
+        }
+    );
+
+
+    window.addEventListener(
+        "mouseup",
+        function() {
+
+            dragging =
+                false;
+
+
+            wrapper.classList.remove(
+                "dragging"
+            );
+
+        }
+    );
+
+
+    /*
+       =====================================================
+       RESET BUTTON
+       =====================================================
+    */
+
+    reset.addEventListener(
+        "click",
+        function() {
+
+            resetImage();
+
+        }
+    );
+
+
+    /*
+       =====================================================
+       ROTATE LEFT
+       =====================================================
+    */
+
+    rotateLeft.addEventListener(
+        "click",
+        function() {
+
+            if (!sourceImage) {
+                return;
+            }
+
+
+            /*
+               Rotate around the current
+               image center.
+
+               Do NOT reset zoom or location.
+            */
+
+            rotation -= 90;
+
+
+            rotation =
+                (
+                    rotation + 360
+                ) % 360;
+
+
+            render();
+
+        }
+    );
+
+
+    /*
+       =====================================================
+       ROTATE RIGHT
+       =====================================================
+    */
+
+    rotateRight.addEventListener(
+        "click",
+        function() {
+
+            if (!sourceImage) {
+                return;
+            }
+
+
+            rotation += 90;
+
+
+            rotation =
+                (
+                    rotation + 360
+                ) % 360;
+
+
+            render();
+
+        }
+    );
+
+
+    /*
+       =====================================================
+       DOUBLE CLICK = RESET
+       =====================================================
+    */
+
+    wrapper.addEventListener(
+        "dblclick",
+        function() {
+
+            resetImage();
+
+        }
+    );
+
+
+    /*
+       =====================================================
+       WINDOW RESIZE
+       =====================================================
+    */
+
+    window.addEventListener(
+        "resize",
+        function() {
+
+            /*
+               Only automatically refit if the
+               image is currently in its default
+               reset state.
+
+               This prevents window resizing from
+               destroying user's manual zoom/pan.
+            */
+
+            if (
+                sourceImage &&
+                rotation === 0 &&
+                Math.abs(
+                    scale -
+                    initialScale
+                ) < 0.001
+            ) {
+
+                resetImage();
+
+            }
+
+        }
+    );
+
+
+    /*
+       =====================================================
+       LOAD EXTRACTION
+       =====================================================
+    */
+
+    let attemptIndex = 0;
+
+
+    function tryNext() {
+
+        if (
+            attemptIndex >=
+            attempts.length
+        ) {
+
+            meta.className =
+                "image-meta bad";
+
+
+            meta.textContent =
+                "IMAGE LOAD FAILED";
+
+
+            return;
+
+        }
+
+
+        const attempt =
+            attempts[
+                attemptIndex
+            ];
+
+
+        attemptIndex++;
+
+
+        const buffer =
+            makeExactBuffer(
+                bytes,
+                attempt.start,
+                attempt.end
+            );
+
+
+        const blob =
+            new Blob(
+                [buffer],
+                {
+                    type:
+                        "image/jpeg"
+                }
+            );
+
+
+        const url =
+            URL.createObjectURL(
+                blob
+            );
+
+
+        const testImg =
+            new Image();
+
+
+        testImg.onload =
+            function() {
+
+                sourceImage =
+                    testImg;
+
+
+                sourceBlobUrl =
+                    url;
+
+
+                meta.className =
+                    "image-meta";
+
+
+                meta.textContent =
+
+                    `Method: ${attempt.name} | ` +
+
+                    `JPEG Offset: ${attempt.start} | ` +
+
+                    `Extracted: ${buffer.byteLength.toLocaleString()} bytes | ` +
+
+                    `${testImg.naturalWidth} × ${testImg.naturalHeight}`;
+
+
+                /*
+                   Download the exact successfully
+                   loaded JPEG.
+                */
+
+                downloadUrl =
+                    url;
+
+
+                download.disabled =
+                    false;
+
+
+                download.onclick =
+                    function() {
+
+                        const a =
+                            document.createElement(
+                                "a"
+                            );
+
+
+                        a.href =
+                            downloadUrl;
+
+
+                        a.download =
+                            fileName.replace(
+                                /\.bin$/i,
+                                ""
+                            ) +
+                            "_Image_1.jpg";
+
+
+                        document.body.appendChild(
+                            a
+                        );
+
+
+                        a.click();
+
+
+                        a.remove();
+
+                    };
+
+
+                /*
+                   Wait for viewport dimensions
+                   then fit and center.
+                */
+
+                requestAnimationFrame(
+                    function() {
+
+                        resetImage();
+
+                    }
+                );
+
+            };
+
+
+        testImg.onerror =
+            function() {
+
+                URL.revokeObjectURL(
+                    url
+                );
+
+
+                tryNext();
+
+            };
+
+
+        testImg.src =
+            url;
+
+    }
+
+
+    tryNext();
+
+
+    return block;
+
+}
+
+
+/* =========================================================
+   PROCESS FILE
+========================================================= */
+
+async function processFile(
+    file
+) {
+
+    const buffer =
+        await file.arrayBuffer();
+
+
+    const bytes =
+        new Uint8Array(
+            buffer
+        );
+
+
+    const card =
+        document.createElement(
+            "div"
+        );
+
+
+    card.className =
+        "file-card";
+
+
+    /*
+       FILE NAME
+    */
+
+    const title =
+        document.createElement(
+            "div"
+        );
+
+
+    title.className =
+        "file-name";
+
+
+    title.textContent =
+        file.name;
+
+
+    card.appendChild(
+        title
+    );
+
+
+    /*
+       COUNTS
+    */
+
+    const ffd8Count =
+        countMarker(
+            bytes,
+            0xFF,
+            0xD8
+        );
+
+
+    const ffd9Count =
+        countMarker(
+            bytes,
+            0xFF,
+            0xD9
+        );
+
+
+    /*
+       PARSE
+    */
+
+    const p =
+        parseFile(
+            bytes
+        );
+
+
+    /*
+       STATUS
+    */
+
+    const status =
+        document.createElement(
+            "div"
+        );
+
+
+    status.className =
+        "file-status";
+
+
+    status.innerHTML = `
+
+        <div class="good">
+            Header found: ${ffd8Count} (FFD8)
+        </div>
+
+        <div class="good">
+            Footer found: ${ffd9Count} (FFD9)
+        </div>
+
+    `;
+
+
+    if (!p.found) {
+
+        status.innerHTML += `
+
+            <div class="bad">
+                Image Header Record: NOT FOUND
+            </div>
+
+        `;
+
+    }
+
+
+    card.appendChild(
+        status
+    );
+
+
+    /*
+       DEBUG DETAILS
+    */
+
+    if (p.found) {
+
+        const details =
+            document.createElement(
+                "details"
+            );
+
+
+        const summary =
+            document.createElement(
+                "summary"
+            );
+
+
+        summary.textContent =
+            "Show Parsing / Debug Details";
+
+
+        details.appendChild(
+            summary
+        );
+
+
+        const debug =
+            document.createElement(
+                "div"
+            );
+
+
+        debug.className =
+            "debug-content";
+
+
+        debug.innerHTML =
+            createDebugContent(
+                bytes,
+                p
+            );
+
+
+        details.appendChild(
+            debug
+        );
+
+
+        card.appendChild(
+            details
+        );
+
+    }
+
+
+    /*
+       IMAGE
+    */
+
+    if (p.found) {
+
+        const attempts =
+            getExtractionAttempts(
+                bytes,
+                p
+            );
+
+
+        const imageBlock =
+            createImageBlock(
+                bytes,
+                attempts,
+                file.name
+            );
+
+
+        card.appendChild(
+            imageBlock
+        );
+
+    }
+
+
+    return card;
+
+}
+
+
+/* =========================================================
+   FILE INPUT
+========================================================= */
+
+document
+    .getElementById(
+        "fileInput"
+    )
+    .addEventListener(
+        "change",
+        async function() {
+
+            const grid =
+                document.getElementById(
+                    "grid"
+                );
+
+
+            const selectedInfo =
+                document.getElementById(
+                    "selectedInfo"
+                );
+
+
+            grid.innerHTML =
+                "";
+
+
+            const files =
+                Array.from(
+                    this.files
+                );
+
+
+            if (
+                files.length === 0
+            ) {
+
+                selectedInfo.textContent =
+                    "";
+
+                return;
+
+            }
+
+
+            selectedInfo.textContent =
+                `${files.length} file(s) selected`;
+
+
+            for (
+                const file of files
+            ) {
+
+                try {
+
+                    const card =
+                        await processFile(
+                            file
+                        );
+
+
+                    grid.appendChild(
+                        card
+                    );
+
+                }
+                catch (err) {
+
+                    console.error(
+                        err
+                    );
+
+
+                    const errorCard =
+                        document.createElement(
+                            "div"
+                        );
+
+
+                    errorCard.className =
+                        "file-card";
+
+
+                    errorCard.innerHTML = `
+
+                        <div class="file-name">
+                            ${file.name}
+                        </div>
+
+                        <div class="bad">
+                            Error while parsing:
+                            ${err.message}
+                        </div>
+
+                    `;
+
+
+                    grid.appendChild(
+                        errorCard
+                    );
+
+                }
+
+            }
+
+        }
+    );
+
+</script>
+
+</body>
+</html>

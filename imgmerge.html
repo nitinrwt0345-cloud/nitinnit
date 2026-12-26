@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Screenshot Merger</title>
+<style>
+  :root {
+    --bg: #f5f4f1;
+    --panel: #ffffff;
+    --ink: #1c1b19;
+    --ink-soft: #6b6964;
+    --line: #e3e1db;
+    --accent: #1d4ed8;
+    --accent-ink: #ffffff;
+    --danger: #b3261e;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+  header {
+    margin-bottom: 28px;
+  }
+  header h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin: 0 0 6px;
+    letter-spacing: -0.01em;
+  }
+  header p {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 14px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  .dropzone {
+    border: 1.5px dashed #c7c4bc;
+    border-radius: var(--radius);
+    padding: 36px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .dropzone:hover, .dropzone.drag {
+    border-color: var(--accent);
+    background: #f4f7ff;
+  }
+  .dropzone p { margin: 0; font-size: 14px; color: var(--ink-soft); }
+  .dropzone strong { color: var(--ink); }
+  .dropzone input { display: none; }
+
+  .section-title {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-soft);
+    margin: 0 0 14px;
+  }
+
+  .thumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .thumb {
+    position: relative;
+    width: 130px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fafaf8;
+    overflow: hidden;
+    cursor: grab;
+    user-select: none;
+  }
+  .thumb.dragging { opacity: 0.4; }
+  .thumb.over { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .thumb img {
+    display: block;
+    width: 100%;
+    height: 130px;
+    object-fit: contain;
+    background: #fff;
+  }
+  .thumb .order {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    background: rgba(28,27,25,0.78);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    line-height: 1.4;
+  }
+  .thumb .remove {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(28,27,25,0.78);
+    color: #fff;
+    border: none;
+    font-size: 14px;
+    cursor: pointer;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .thumb .remove:hover { background: var(--danger); }
+  .thumb .fname {
+    font-size: 10.5px;
+    color: var(--ink-soft);
+    padding: 5px 7px 7px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .empty-hint {
+    font-size: 13px;
+    color: var(--ink-soft);
+    padding: 6px 0;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-top: 4px;
+  }
+  .control label {
+    display: block;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+  }
+  .control select,
+  .control input[type="number"] {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    font-size: 14px;
+    background: #fff;
+    color: var(--ink);
+  }
+  .control .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .control input[type="range"] {
+    flex: 1;
+  }
+  .control .val {
+    font-size: 13px;
+    color: var(--ink-soft);
+    min-width: 36px;
+    text-align: right;
+  }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-top: 22px;
+    flex-wrap: wrap;
+  }
+  button.primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: none;
+    border-radius: 7px;
+    padding: 11px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.primary:disabled {
+    background: #c7c4bc;
+    cursor: not-allowed;
+  }
+  button.secondary {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 10px 16px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  button.secondary:hover { background: #f4f3f0; }
+  .status {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+
+  .preview-wrap {
+    text-align: center;
+  }
+  .preview-wrap img {
+    max-width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .preview-meta {
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+
+  .download-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 16px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Screenshot merger</h1>
+    <p>Upload screenshots, drag to set their order, then generate one merged image &mdash; all in your browser, nothing leaves your machine.</p>
+  </header>
+
+  <div class="panel">
+    <div class="section-title">1. Add screenshots</div>
+    <div class="dropzone" id="dropzone">
+      <p><strong>Click to choose files</strong> or drag and drop images here</p>
+      <input type="file" id="fileInput" accept="image/*" multiple>
+    </div>
+    <p style="text-align:center; font-size:12.5px; color:var(--ink-soft); margin:10px 0 0;">
+      You can also copy an image elsewhere and press <strong>Ctrl+V</strong> (or <strong>Cmd+V</strong>) anywhere on this page to add it.
+    </p>
+  </div>
+
+  <div class="panel">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+      <div class="section-title" style="margin-bottom:0;">2. Order &amp; remove (drag thumbnails to reorder)</div>
+      <button class="secondary" id="clearAllBtn" style="font-size:12.5px; padding:6px 13px; color:var(--danger); border-color:var(--danger); display:none;">Clear all</button>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="empty-hint" id="emptyHint">No images yet &mdash; add some above.</div>
+  </div>
+
+  <div class="panel">
+    <div class="section-title">3. Layout options</div>
+    <div class="controls">
+      <div class="control">
+        <label for="direction">Merge direction</label>
+        <select id="direction">
+          <option value="horizontal">Horizontal (left → right)</option>
+          <option value="vertical">Vertical (top → bottom)</option>
+        </select>
+      </div>
+      <div class="control">
+        <label for="layout">Layout</label>
+        <select id="layout">
+          <option value="row">Single row / column</option>
+          <option value="grid">Grid (wrap)</option>
+        </select>
+      </div>
+      <div class="control" id="perRowControl" style="display:none">
+        <label for="perRow" id="perRowLabel">Images per row</label>
+        <input type="number" id="perRow" min="2" max="20" value="4">
+      </div>
+      <div class="control">
+        <label for="spacing">Spacing: <span class="val" id="spacingVal">4px</span></label>
+        <div class="row">
+          <input type="range" id="spacing" min="0" max="40" value="4">
+        </div>
+      </div>
+      <div class="control">
+        <label for="bgColor">Background</label>
+        <select id="bgColor">
+          <option value="#ffffff">White</option>
+          <option value="#f5f4f1">Off-white</option>
+          <option value="#000000">Black</option>
+          <option value="transparent">Transparent</option>
+        </select>
+      </div>
+      <div class="control">
+        <label for="heightMode">Height matching</label>
+        <select id="heightMode">
+          <option value="max">Scale all to tallest image</option>
+          <option value="min">Scale all to shortest image</option>
+          <option value="none">Keep original sizes</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="generateBtn" disabled>Generate merged image</button>
+      <span class="status" id="statusText"></span>
+    </div>
+  </div>
+
+  <div class="panel" id="previewPanel" style="display:none">
+    <div class="section-title">4. Result</div>
+    <div class="preview-wrap">
+      <img id="previewImg" alt="Merged screenshot preview">
+      <div class="preview-meta" id="previewMeta"></div>
+    </div>
+    <div class="download-row">
+      <button class="primary" id="downloadBtn">Download PNG</button>
+      <button class="secondary" id="downloadJpgBtn">Download JPG</button>
+      <button class="secondary" id="copyBtn">Copy to clipboard</button>
+    </div>
+    <div style="text-align:center; margin-top:10px;">
+      <a id="fallbackLink" href="#" style="display:none; font-size:13px; color:var(--accent);"></a>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  let items = []; // { id, file, img, url }
+  let nextId = 1;
+  let dragSrcId = null;
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const thumbsEl = document.getElementById('thumbs');
+  const emptyHint = document.getElementById('emptyHint');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+  const directionSel = document.getElementById('direction');
+  const perRowLabel = document.getElementById('perRowLabel');
+  const generateBtn = document.getElementById('generateBtn');
+  const statusText = document.getElementById('statusText');
+  const layoutSel = document.getElementById('layout');
+  const perRowControl = document.getElementById('perRowControl');
+  const perRowInput = document.getElementById('perRow');
+  const spacingInput = document.getElementById('spacing');
+  const spacingVal = document.getElementById('spacingVal');
+  const bgColorSel = document.getElementById('bgColor');
+  const heightModeSel = document.getElementById('heightMode');
+  const previewPanel = document.getElementById('previewPanel');
+  const previewImg = document.getElementById('previewImg');
+  const previewMeta = document.getElementById('previewMeta');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const downloadJpgBtn = document.getElementById('downloadJpgBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const fallbackLink = document.getElementById('fallbackLink');
+
+  let resultCanvas = null;
+
+  dropzone.addEventListener('click', (e) => {
+    if (e.target === fileInput) return;
+    fileInput.click();
+  });
+  fileInput.addEventListener('click', (e) => e.stopPropagation());
+  fileInput.addEventListener('change', (e) => {
+    addFiles(e.target.files);
+  });
+
+  ['dragenter', 'dragover'].forEach(evt =>
+    dropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      dropzone.classList.add('drag');
+    })
+  );
+  ['dragleave', 'drop'].forEach(evt =>
+    dropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('drag');
+    })
+  );
+  dropzone.addEventListener('drop', (e) => {
+    if (e.dataTransfer.files && e.dataTransfer.files.length) {
+      addFiles(e.dataTransfer.files);
+    }
+  });
+
+  document.addEventListener('paste', (e) => {
+    const clipboardItems = e.clipboardData && e.clipboardData.items;
+    if (!clipboardItems) return;
+    const pastedFiles = [];
+    for (const item of clipboardItems) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          // Pasted images often have a generic/blank name; give them a useful one
+          const ext = (item.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+          const named = new File(
+            [file],
+            file.name && file.name !== 'image.png' ? file.name : 'pasted-image-' + Date.now() + '.' + ext,
+            { type: file.type }
+          );
+          pastedFiles.push(named);
+        }
+      }
+    }
+    if (pastedFiles.length) {
+      e.preventDefault();
+      addFiles(pastedFiles, 'Pasted ' + pastedFiles.length + ' image' + (pastedFiles.length > 1 ? 's' : '') + '.');
+    }
+  });
+
+  function addFiles(fileList, successMessage) {
+    const files = Array.from(fileList || []).filter(f => f.type && f.type.startsWith('image/'));
+    if (!files.length) {
+      statusText.textContent = 'No image files were detected in that selection.';
+      return;
+    }
+    let pending = files.length;
+    let failed = 0;
+    files.forEach(file => {
+      const reader = new FileReader();
+      reader.onerror = () => {
+        console.error('FileReader failed for:', file.name, reader.error);
+        failed++;
+        pending--;
+        if (pending === 0) finishAdd(failed, successMessage);
+      };
+      reader.onload = () => {
+        const dataUrl = reader.result;
+        const img = new Image();
+        img.onload = () => {
+          items.push({ id: nextId++, file, img, url: dataUrl, name: file.name });
+          pending--;
+          if (pending === 0) finishAdd(failed, successMessage);
+        };
+        img.onerror = (ev) => {
+          console.error('Image decode failed for:', file.name, 'type:', file.type, 'size:', file.size);
+          failed++;
+          pending--;
+          if (pending === 0) finishAdd(failed, successMessage);
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+    fileInput.value = '';
+  }
+
+  function finishAdd(failed, successMessage) {
+    renderThumbs();
+    updateStatus();
+    if (successMessage && failed === 0) {
+      statusText.textContent = successMessage;
+    }
+    if (failed > 0) {
+      statusText.textContent = (successMessage ? successMessage + ' \u00b7 ' : '') +
+        failed + ' file' + (failed > 1 ? 's' : '') + ' could not be loaded as images.';
+    }
+  }
+
+  function renderThumbs() {
+    thumbsEl.innerHTML = '';
+    items.forEach((item, idx) => {
+      const div = document.createElement('div');
+      div.className = 'thumb';
+      div.draggable = true;
+      div.dataset.id = item.id;
+
+      const orderTag = document.createElement('div');
+      orderTag.className = 'order';
+      orderTag.textContent = idx + 1;
+
+      const removeBtn = document.createElement('button');
+      removeBtn.className = 'remove';
+      removeBtn.innerHTML = '&times;';
+      removeBtn.title = 'Remove';
+      removeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        items = items.filter(i => i.id !== item.id);
+        renderThumbs();
+        updateStatus();
+      });
+
+      const img = document.createElement('img');
+      img.src = item.url;
+      img.alt = item.name;
+
+      const fname = document.createElement('div');
+      fname.className = 'fname';
+      fname.textContent = item.name;
+      fname.title = item.name;
+
+      div.appendChild(orderTag);
+      div.appendChild(removeBtn);
+      div.appendChild(img);
+      div.appendChild(fname);
+
+      div.addEventListener('dragstart', () => {
+        dragSrcId = item.id;
+        div.classList.add('dragging');
+      });
+      div.addEventListener('dragend', () => {
+        div.classList.add('dragging') && div.classList.remove('dragging');
+      });
+      div.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        div.classList.add('over');
+      });
+      div.addEventListener('dragleave', () => div.classList.remove('over'));
+      div.addEventListener('drop', (e) => {
+        e.preventDefault();
+        div.classList.remove('over');
+        const targetId = item.id;
+        if (dragSrcId === null || dragSrcId === targetId) return;
+        const srcIdx = items.findIndex(i => i.id === dragSrcId);
+        const tgtIdx = items.findIndex(i => i.id === targetId);
+        const [moved] = items.splice(srcIdx, 1);
+        items.splice(tgtIdx, 0, moved);
+        dragSrcId = null;
+        renderThumbs();
+      });
+
+      thumbsEl.appendChild(div);
+    });
+    emptyHint.style.display = items.length ? 'none' : 'block';
+  }
+
+  function updateStatus() {
+    generateBtn.disabled = items.length < 1;
+    clearAllBtn.style.display = items.length ? 'inline-block' : 'none';
+    statusText.textContent = items.length
+      ? items.length + ' image' + (items.length > 1 ? 's' : '') + ' ready'
+      : '';
+    if (!items.length) {
+      previewPanel.style.display = 'none';
+    }
+  }
+
+  clearAllBtn.addEventListener('click', () => {
+    if (!items.length) return;
+    if (!confirm('Remove all ' + items.length + ' image' + (items.length > 1 ? 's' : '') + '?')) return;
+    items = [];
+    renderThumbs();
+    updateStatus();
+    previewPanel.style.display = 'none';
+  });
+
+  layoutSel.addEventListener('change', updatePerRowLabel);
+  directionSel.addEventListener('change', updatePerRowLabel);
+
+  function updatePerRowLabel() {
+    const show = layoutSel.value === 'grid';
+    perRowControl.style.display = show ? 'block' : 'none';
+    if (show) {
+      perRowLabel.textContent = directionSel.value === 'vertical' ? 'Images per column' : 'Images per row';
+    }
+  }
+
+  spacingInput.addEventListener('input', () => {
+    spacingVal.textContent = spacingInput.value + 'px';
+  });
+
+  generateBtn.addEventListener('click', generate);
+
+  function generate() {
+    if (!items.length) return;
+
+    const spacing   = parseInt(spacingInput.value, 10) || 0;
+    const bg        = bgColorSel.value;
+    const heightMode = heightModeSel.value;
+    const layout    = layoutSel.value;
+    const direction = directionSel.value; // 'horizontal' | 'vertical'
+    const perGroup  = layout === 'grid' ? Math.max(1, parseInt(perRowInput.value, 10) || items.length) : items.length;
+
+    // --- HORIZONTAL: images placed left→right, wrapping into rows ---
+    if (direction === 'horizontal') {
+      const heights = items.map(i => i.img.naturalHeight);
+      let targetH;
+      if (heightMode === 'max') targetH = Math.max(...heights);
+      else if (heightMode === 'min') targetH = Math.min(...heights);
+      else targetH = null;
+
+      const rows = [];
+      for (let i = 0; i < items.length; i += perGroup) rows.push(items.slice(i, i + perGroup));
+
+      const scaledRows = rows.map(row => {
+        const rowH = targetH !== null ? targetH : Math.max(...row.map(i => i.img.naturalHeight));
+        return row.map(item => {
+          const ratio = rowH / item.img.naturalHeight;
+          return { item, w: Math.round(item.img.naturalWidth * ratio), h: rowH };
+        });
+      });
+
+      const rowWidths = scaledRows.map(r => r.reduce((s, x) => s + x.w, 0) + spacing * (r.length - 1));
+      const canvasW = Math.max(...rowWidths);
+      const canvasH = scaledRows.reduce((s, r) => s + r[0].h, 0) + spacing * (scaledRows.length - 1);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasW; canvas.height = canvasH;
+      const ctx = canvas.getContext('2d');
+      if (bg !== 'transparent') { ctx.fillStyle = bg; ctx.fillRect(0, 0, canvasW, canvasH); }
+
+      let y = 0;
+      scaledRows.forEach(row => {
+        const rowW = row.reduce((s, r) => s + r.w, 0) + spacing * (row.length - 1);
+        let x = Math.round((canvasW - rowW) / 2);
+        row.forEach(({ item, w, h }) => { ctx.drawImage(item.img, x, y, w, h); x += w + spacing; });
+        y += row[0].h + spacing;
+      });
+
+      finaliseCanvas(canvas, canvasW, canvasH);
+
+    // --- VERTICAL: images placed top→bottom, wrapping into columns ---
+    } else {
+      const widths = items.map(i => i.img.naturalWidth);
+      let targetW;
+      if (heightMode === 'max') targetW = Math.max(...widths);
+      else if (heightMode === 'min') targetW = Math.min(...widths);
+      else targetW = null;
+
+      // group items into columns
+      const cols = [];
+      for (let i = 0; i < items.length; i += perGroup) cols.push(items.slice(i, i + perGroup));
+
+      const scaledCols = cols.map(col => {
+        const colW = targetW !== null ? targetW : Math.max(...col.map(i => i.img.naturalWidth));
+        return col.map(item => {
+          const ratio = colW / item.img.naturalWidth;
+          return { item, w: colW, h: Math.round(item.img.naturalHeight * ratio) };
+        });
+      });
+
+      const colHeights = scaledCols.map(c => c.reduce((s, x) => s + x.h, 0) + spacing * (c.length - 1));
+      const canvasH = Math.max(...colHeights);
+      const canvasW = scaledCols.reduce((s, c) => s + c[0].w, 0) + spacing * (scaledCols.length - 1);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasW; canvas.height = canvasH;
+      const ctx = canvas.getContext('2d');
+      if (bg !== 'transparent') { ctx.fillStyle = bg; ctx.fillRect(0, 0, canvasW, canvasH); }
+
+      let x = 0;
+      scaledCols.forEach(col => {
+        const colH = col.reduce((s, c) => s + c.h, 0) + spacing * (col.length - 1);
+        let y = Math.round((canvasH - colH) / 2);
+        col.forEach(({ item, w, h }) => { ctx.drawImage(item.img, x, y, w, h); y += h + spacing; });
+        x += col[0].w + spacing;
+      });
+
+      finaliseCanvas(canvas, canvasW, canvasH);
+    }
+  }
+
+  function finaliseCanvas(canvas, canvasW, canvasH) {
+    resultCanvas = canvas;
+    previewImg.src = canvas.toDataURL('image/png');
+    previewMeta.textContent = canvasW + ' \u00d7 ' + canvasH + ' px \u00b7 ' + items.length + ' image' + (items.length > 1 ? 's' : '');
+    previewPanel.style.display = 'block';
+    previewPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function canvasToBlob(canvas, type, quality) {
+    return new Promise((resolve, reject) => {
+      try {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('toBlob returned null'));
+        }, type, quality);
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  async function downloadCanvas(type, ext) {
+    if (!resultCanvas) return;
+    statusText.textContent = 'Preparing download\u2026';
+    fallbackLink.style.display = 'none';
+
+    let sourceCanvas = resultCanvas;
+    if (type === 'image/jpeg') {
+      const flat = document.createElement('canvas');
+      flat.width = resultCanvas.width;
+      flat.height = resultCanvas.height;
+      const fctx = flat.getContext('2d');
+      fctx.fillStyle = '#ffffff';
+      fctx.fillRect(0, 0, flat.width, flat.height);
+      fctx.drawImage(resultCanvas, 0, 0);
+      sourceCanvas = flat;
+    }
+
+    const filename = 'merged-screenshots.' + ext;
+
+    try {
+      const blob = await canvasToBlob(sourceCanvas, type, type === 'image/jpeg' ? 0.95 : undefined);
+      const blobUrl = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      link.rel = 'noopener';
+      link.style.position = 'fixed';
+      link.style.top = '-1000px';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      statusText.textContent = 'Download started: ' + filename;
+
+      // Always show a manual fallback too, in case the automatic save was blocked
+      fallbackLink.href = blobUrl;
+      fallbackLink.download = filename;
+      fallbackLink.textContent = 'If nothing downloaded, click here: ' + filename;
+      fallbackLink.style.display = 'inline-block';
+
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    } catch (err) {
+      console.error('Download failed:', err);
+      statusText.textContent = 'Download failed (' + err.message + '). Try the fallback link below, or right-click the preview image and choose "Save image as".';
+      try {
+        const dataUrl = sourceCanvas.toDataURL(type, type === 'image/jpeg' ? 0.95 : undefined);
+        fallbackLink.href = dataUrl;
+        fallbackLink.download = filename;
+        fallbackLink.textContent = 'Click here to download: ' + filename;
+        fallbackLink.style.display = 'inline-block';
+      } catch (err2) {
+        console.error('Data URL fallback also failed:', err2);
+      }
+    }
+  }
+
+  downloadBtn.addEventListener('click', () => downloadCanvas('image/png', 'png'));
+  downloadJpgBtn.addEventListener('click', () => downloadCanvas('image/jpeg', 'jpg'));
+
+  async function copyToClipboard() {
+    if (!resultCanvas) return;
+
+    if (!navigator.clipboard || !window.ClipboardItem) {
+      statusText.textContent = 'Your browser doesn\u2019t support copying images. Right-click the preview image above and choose "Copy image" instead.';
+      return;
+    }
+
+    statusText.textContent = 'Copying\u2026';
+    try {
+      const blob = await canvasToBlob(resultCanvas, 'image/png');
+      await navigator.clipboard.write([
+        new ClipboardItem({ 'image/png': blob })
+      ]);
+      statusText.textContent = 'Copied! Paste it anywhere with Ctrl+V / Cmd+V.';
+    } catch (err) {
+      console.error('Clipboard copy failed:', err);
+      statusText.textContent = 'Couldn\u2019t copy automatically (' + err.message + '). Right-click the preview image above and choose "Copy image" instead.';
+    }
+  }
+
+  copyBtn.addEventListener('click', copyToClipboard);
+})();
+</script>
+</body>
+</html>
